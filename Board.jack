@@ -1,0 +1,232 @@
+class Board {
+    field Array grid;
+    field Array cars;
+    field int carCount;
+
+    /** Constructs a new Board. */
+    constructor Board new() {
+        let grid = Array.new(36);
+        let cars = Array.new(10); 
+        let carCount = 0;
+        do clearGrid();
+        return this;
+    }
+    
+    method void clearGrid() {
+        var int i;
+        let i = 0;
+        while (i < 36) {
+            let grid[i] = 0; // 0 is empty
+            let i = i + 1;
+        }
+        return;
+    }
+
+    /** Adds a car to the board. returns true if successful. */
+    method boolean addCar(int x, int y, int len, boolean vert, boolean isPlayer, int aid) {
+        var Car c;
+        var int i, pos;
+        
+        if (carCount = 10) { return false; }
+        
+        let c = Car.new(x, y, len, vert, isPlayer, aid);
+        let cars[carCount] = c;
+        
+        let i = 0;
+        while (i < len) {
+            if (vert) {
+                let pos = ((y + i) * 6) + x;
+            }
+            else {
+                let pos = (y * 6) + (x + i);
+            }
+            let grid[pos] = carCount + 1; // ID 1..10
+            let i = i + 1;
+        }
+
+        let carCount = carCount + 1;
+        return true;
+    }
+
+    /** Moves a car. direction: 1=Up, 2=Down, 3=Left, 4=Right. Returns true if moved. */
+    method boolean moveCar(int carIndex, int dir) {
+        var Car c;
+        var int x, y, len;
+        var boolean vert;
+        var int i, pos;
+        var boolean canMove;
+        
+        if ((carIndex < 0) | (carIndex > (carCount - 1))) { return false; }
+        
+        let c = cars[carIndex];
+        let x = c.getX();
+        let y = c.getY();
+        let len = c.getLength();
+        let vert = c.isVertical();
+        let canMove = false;
+
+        // Logic to check movement
+        let i = 0;
+        while (i < len) {
+            if (vert) { let pos = ((y + i) * 6) + x; }
+            else { let pos = (y * 6) + (x + i); }
+            let grid[pos] = 0;
+            let i = i + 1;
+        }
+
+        if (dir = 1) { // Up
+            if (vert & (y > 0)) {
+                if (grid[((y - 1) * 6) + x] = 0) {
+                    let y = y - 1;
+                    let canMove = true;
+                }
+            }
+        }
+        if (dir = 2) { // Down
+            if (vert & ((y + len) < 6)) {
+                if (grid[((y + len) * 6) + x] = 0) {
+                    let y = y + 1;
+                    let canMove = true;
+                }
+            }
+        }
+        if (dir = 3) { // Left
+            if (~vert & (x > 0)) {
+                if (grid[(y * 6) + (x - 1)] = 0) {
+                    let x = x - 1;
+                    let canMove = true;
+                }
+            }
+        }
+        if (dir = 4) { // Right
+            if (~vert & ((x + len) < 6)) {
+                if (grid[(y * 6) + (x + len)] = 0) {
+                    let x = x + 1;
+                    let canMove = true;
+                }
+            }
+        }
+
+        if (canMove) {
+            do c.setPos(x, y);
+        }
+        
+        // Re-fill grid with new (or old) position
+        let i = 0; 
+        let x = c.getX();
+        let y = c.getY();
+        
+        while (i < len) {
+             if (vert) { let pos = ((y + i) * 6) + x; }
+             else { let pos = (y * 6) + (x + i); }
+             let grid[pos] = carIndex + 1;
+             let i = i + 1;
+        }
+        
+        return canMove;
+    }
+    
+    method int getCarCount() { return carCount; }
+    
+    method Car getCar(int index) { return cars[index]; }
+
+    /** Draws the board with grid lines and exit. */
+    method void draw() {
+        var int i, j;
+        var int x1, y1;
+        
+        let x1 = 160;
+        let y1 = 32;
+        
+        // Clear the board area first to remove trails
+        do Screen.setColor(false);
+        do Screen.drawRectangle(x1, y1, x1 + 192, y1 + 192);
+
+        do Screen.setColor(true);
+
+        // Draw horizontal 
+        let i = 0;
+        while (i < 7) {
+            do Screen.drawLine(x1, y1 + (i * 32), x1 + 192, y1 + (i * 32));
+            let i = i + 1;
+        }
+        
+        // Draw vertical 
+        let i = 0;
+        while (i < 7) {
+            // Check if it is the rightmost line (index 6) to leave gap for exit
+            if (i = 6) {
+                do Screen.drawLine(x1 + (i * 32), y1, x1 + (i * 32), y1 + 64);
+                
+                // Draw dotted line for exit (every 4 pixels)
+                let j = y1 + 64;
+                while (j < (y1 + 96)) {
+                    do Screen.drawPixel(x1 + (i * 32), j);
+                    let j = j + 4;
+                }
+
+                
+                // Shaft
+                do Screen.drawLine(x1 + 185, y1 + 80, x1 + 205, y1 + 80);
+                // Tip (Upper)
+                do Screen.drawLine(x1 + 205, y1 + 80, x1 + 198, y1 + 75);
+                // Tip (Lower part)
+                do Screen.drawLine(x1 + 205, y1 + 80, x1 + 198, y1 + 85);
+
+                do Screen.drawLine(x1 + (i * 32), y1 + 96, x1 + (i * 32), y1 + 192);
+            }
+            else {
+                do Screen.drawLine(x1 + (i * 32), y1, x1 + (i * 32), y1 + 192);
+            }
+            let i = i + 1;
+        }
+
+        // Draw Cars
+        let i = 0;
+        while (i < carCount) {
+             do drawCarInternal(i);
+             let i = i + 1;
+        }
+        return;
+    }
+
+    method void drawCarInternal(int index) {
+         var Car c;
+         let c = cars[index];
+         // Default not selected, handled by specific redraw or passed param
+         do c.draw(false); 
+         return;
+    }
+    
+    /** Draws a specific car with selection status */
+    method void drawCar(int index, boolean selected) {
+        var Car c;
+        if ((index < 0) | (index > (carCount - 1))) { return; }
+        let c = cars[index];
+        do c.draw(selected);
+        return;
+    }
+
+    /** Disposes the board. */
+    method void dispose() {
+        var int i;
+        var Car c;
+         
+        let i = 0;
+        while (i < carCount) {
+            let c = cars[i];
+            do c.dispose();
+            let i = i + 1;
+        }
+        
+        if (~(cars = 0)) {
+            do cars.dispose();
+        }
+
+        if (~(grid = 0)) {
+            do grid.dispose();
+        }
+        do Memory.deAlloc(this);
+        return;
+    }
+}
